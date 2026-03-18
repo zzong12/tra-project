@@ -1,65 +1,134 @@
-import Image from "next/image";
+'use client';
 
-export default function Home() {
+import { useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { motion } from 'framer-motion';
+import type { Team } from '@/data/teams-list';
+import TeamSelector from '@/components/TeamSelector';
+import QuotaBadge from '@/components/QuotaBadge';
+import Disclaimer from '@/components/Disclaimer';
+import { useQuota } from '@/hooks/useQuota';
+
+export default function HomePage() {
+  const [homeTeam, setHomeTeam] = useState<Team | null>(null);
+  const [awayTeam, setAwayTeam] = useState<Team | null>(null);
+  const router = useRouter();
+  const { remaining, limit } = useQuota();
+
+  const canPredict = homeTeam && awayTeam && homeTeam.name !== awayTeam.name;
+
+  function handlePredict() {
+    if (!canPredict) return;
+    const params = new URLSearchParams({
+      home: homeTeam.name,
+      away: awayTeam.name,
+    });
+    router.push(`/predict?${params.toString()}`);
+  }
+
   return (
-    <div className="flex min-h-screen items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex min-h-screen w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.tsx file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
+    <div className="flex flex-col min-h-screen px-4 py-6">
+      {/* Header */}
+      <motion.div
+        initial={{ opacity: 0, y: -20 }}
+        animate={{ opacity: 1, y: 0 }}
+        className="text-center mb-8"
+      >
+        <h1 className="text-2xl font-black mb-1">
+          <span className="text-[#e94560]">世界杯嘴替</span>
+          <span className="text-white"> · AI预言家</span>
+        </h1>
+        <p className="text-xs text-gray-400">
+          一顿分析猛如虎，一看结果... 哎哟不错哦！
+        </p>
+        <div className="mt-3">
+          <QuotaBadge remaining={remaining} limit={limit} />
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
+      </motion.div>
+
+      {/* Team Selectors */}
+      <motion.div
+        initial={{ opacity: 0, y: 20 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ delay: 0.1 }}
+        className="bg-[#1a1a2e] rounded-2xl p-5 border border-gray-800"
+      >
+        <div className="text-center text-sm text-gray-400 mb-4">选择对阵双方</div>
+
+        <div className="flex items-center gap-3">
+          <TeamSelector
+            value={homeTeam}
+            onChange={setHomeTeam}
+            excludeTeam={awayTeam?.name}
+            label="主队"
+          />
+
+          <div className="text-xl font-black text-[#e94560] flex-shrink-0 pt-4">VS</div>
+
+          <TeamSelector
+            value={awayTeam}
+            onChange={setAwayTeam}
+            excludeTeam={homeTeam?.name}
+            label="客队"
+          />
         </div>
-      </main>
+
+        <button
+          onClick={handlePredict}
+          disabled={!canPredict}
+          className={`w-full mt-5 py-3.5 rounded-xl text-base font-bold transition-all active:scale-95 ${
+            canPredict
+              ? 'bg-gradient-to-r from-[#e94560] to-[#c62a47] text-white shadow-lg shadow-[#e94560]/20 hover:shadow-[#e94560]/40'
+              : 'bg-gray-700 text-gray-500 cursor-not-allowed'
+          }`}
+        >
+          {canPredict ? '🔮 开始预测' : '请选择两支不同的球队'}
+        </button>
+      </motion.div>
+
+      {/* Feature Cards */}
+      <motion.div
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        transition={{ delay: 0.3 }}
+        className="mt-6 grid grid-cols-2 gap-3"
+      >
+        {[
+          { emoji: '🤓', title: '数据搬运工', desc: '实时联网搜索最新数据' },
+          { emoji: '🕵️', title: '阴谋论者', desc: '过度解读+玄学因子' },
+          { emoji: '🎙️', title: '毒舌评论员', desc: '黄健翔激情版段子手' },
+          { emoji: '🎨', title: '海报文案师', desc: '金句提炼可分享' },
+        ].map(({ emoji, title, desc }) => (
+          <div key={title} className="bg-[#1a1a2e]/60 rounded-xl p-3 border border-gray-800/50">
+            <div className="text-2xl mb-1">{emoji}</div>
+            <div className="text-sm font-medium mb-0.5">{title}</div>
+            <div className="text-xs text-gray-500">{desc}</div>
+          </div>
+        ))}
+      </motion.div>
+
+      {/* How it works */}
+      <motion.div
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        transition={{ delay: 0.4 }}
+        className="mt-6 bg-[#1a1a2e]/40 rounded-xl p-4 border border-gray-800/30"
+      >
+        <div className="text-sm font-medium text-gray-300 mb-2">🎮 怎么玩？</div>
+        <ol className="text-xs text-gray-500 space-y-1.5">
+          <li>1. 选择你想预测的两支球队</li>
+          <li>2. AI 四大智能体联手分析（实时搜索+玄学加持）</li>
+          <li>3. 收获一份让你笑出声的"伪专业"预测报告</li>
+          <li>4. 生成海报分享到朋友圈，看朋友们的反应</li>
+        </ol>
+        <div className="text-xs text-gray-600 mt-2">
+          每天 {limit} 次快速通道，之后 AI 会假装加班（但照样给你预测 😂）
+        </div>
+      </motion.div>
+
+      <div className="mt-auto">
+        <Disclaimer />
+      </div>
     </div>
   );
 }
