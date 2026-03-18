@@ -1,5 +1,6 @@
 'use client';
 
+import Image from 'next/image';
 import { motion, AnimatePresence } from 'framer-motion';
 
 interface Props {
@@ -29,13 +30,14 @@ export default function TipPopup({ onClose }: Props) {
           </p>
 
           <div className="bg-white rounded-xl p-4 flex items-center justify-center mb-4">
-            <div className="text-center text-gray-800">
-              <div className="text-6xl mb-2">🎁</div>
-              <div className="text-sm">赞赏码图片</div>
-              <div className="text-xs text-gray-500 mt-1">
-                请将赞赏码图片放入<br />public/tip/ 目录
-              </div>
-            </div>
+            <Image
+              src="/tip/qrcode.png"
+              alt="赞赏码"
+              width={240}
+              height={240}
+              className="rounded-lg"
+              unoptimized
+            />
           </div>
 
           <p className="text-xs text-gray-500 text-center mb-4">

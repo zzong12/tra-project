@@ -22,6 +22,18 @@ sqlite.exec(`
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
   );
   CREATE UNIQUE INDEX IF NOT EXISTS device_date_idx ON prediction_usage (device_id, date);
+
+  CREATE TABLE IF NOT EXISTS prediction_results (
+    id TEXT PRIMARY KEY,
+    home_team TEXT NOT NULL,
+    away_team TEXT NOT NULL,
+    prediction TEXT NOT NULL,
+    agent_a_data TEXT NOT NULL,
+    agent_b_data TEXT NOT NULL,
+    agent_c_data TEXT NOT NULL,
+    poster TEXT NOT NULL,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
 `);
 
 export const db = drizzle(sqlite, { schema });

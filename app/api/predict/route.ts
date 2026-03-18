@@ -1,6 +1,9 @@
+import { randomUUID } from 'crypto';
 import { NextRequest } from 'next/server';
-import { runPipeline } from '@/lib/agents/pipeline';
+import { runPipeline, type PipelineEvent } from '@/lib/agents/pipeline';
 import { incrementUsage, getUsageCount, isOverFreeLimit } from '@/lib/quota';
+import { db } from '@/lib/db';
+import { predictionResults } from '@/lib/db/schema';
 
 export const runtime = 'nodejs';
 export const maxDuration = 120;
@@ -42,10 +45,38 @@ export async function POST(req: NextRequest) {
         }
 
         const pipeline = runPipeline(homeTeam, awayTeam, isNeutral);
+        let doneEvent: PipelineEvent | null = null;
 
         for await (const event of pipeline) {
+          if (event.phase === 'done') {
+            doneEvent = event;
+            break;
+          }
           const payload = JSON.stringify(event);
           controller.enqueue(encoder.encode(`data: ${payload}\n\n`));
+        }
+
+        if (doneEvent && doneEvent.prediction && doneEvent.poster && doneEvent.agentAData && doneEvent.agentBData && doneEvent.agentCData) {
+          const resultId = randomUUID();
+          try {
+            db.insert(predictionResults).values({
+              id: resultId,
+              homeTeam,
+              awayTeam,
+              prediction: JSON.stringify(doneEvent.prediction),
+              agentAData: JSON.stringify(doneEvent.agentAData),
+              agentBData: JSON.stringify(doneEvent.agentBData),
+              agentCData: JSON.stringify(doneEvent.agentCData),
+              poster: JSON.stringify(doneEvent.poster),
+            }).run();
+
+            const enriched = { ...doneEvent, resultId };
+            controller.enqueue(encoder.encode(`data: ${JSON.stringify(enriched)}\n\n`));
+          } catch {
+            controller.enqueue(encoder.encode(`data: ${JSON.stringify(doneEvent)}\n\n`));
+          }
+        } else if (doneEvent) {
+          controller.enqueue(encoder.encode(`data: ${JSON.stringify(doneEvent)}\n\n`));
         }
       } catch (error) {
         const message = error instanceof Error ? error.message : 'Pipeline failed';

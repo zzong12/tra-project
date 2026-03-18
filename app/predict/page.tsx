@@ -1,7 +1,7 @@
 'use client';
 
 import { useSearchParams, useRouter } from 'next/navigation';
-import { useEffect, Suspense } from 'react';
+import { useEffect, useState, useCallback, Suspense } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { TEAM_MAP } from '@/data/teams-list';
 import { usePredict, type Phase } from '@/hooks/usePredict';
@@ -32,33 +32,128 @@ const AGENT_LOADING_CONFIG = {
   'agent-d': { emoji: '🎨', title: '海报文案师', subtitle: 'Meme Lord · 提炼金句中', color: '#f5a623' },
 };
 
+function isWeChatBrowser(): boolean {
+  if (typeof navigator === 'undefined') return false;
+  return /MicroMessenger/i.test(navigator.userAgent);
+}
+
 function PredictContent() {
   const searchParams = useSearchParams();
   const router = useRouter();
-  const { state, isLoading, startPrediction } = usePredict();
+  const { state, isLoading, startPrediction, loadResult } = usePredict();
   const { deviceId, incrementLocal, refresh } = useQuota();
+  const [showShareTip, setShowShareTip] = useState(false);
+  const [copySuccess, setCopySuccess] = useState(false);
 
+  const resultId = searchParams.get('id');
   const homeName = searchParams.get('home') || '';
   const awayName = searchParams.get('away') || '';
-  const homeTeam = TEAM_MAP.get(homeName);
-  const awayTeam = TEAM_MAP.get(awayName);
+  const homeTeam = TEAM_MAP.get(state.prediction?.homeTeam || homeName);
+  const awayTeam = TEAM_MAP.get(state.prediction?.awayTeam || awayName);
 
   useEffect(() => {
+    if (resultId) {
+      if (state.phase === 'idle') {
+        loadResult(resultId);
+      }
+      return;
+    }
+
     if (!homeTeam || !awayTeam || !deviceId) return;
     if (state.phase !== 'idle') return;
 
     incrementLocal();
     startPrediction(homeName, awayName, deviceId);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [deviceId]);
+  }, [deviceId, resultId]);
 
-  if (!homeTeam || !awayTeam) {
+  useEffect(() => {
+    if (state.phase === 'done' && state.resultId && !resultId) {
+      const url = new URL(window.location.href);
+      url.searchParams.delete('home');
+      url.searchParams.delete('away');
+      url.searchParams.set('id', state.resultId);
+      window.history.replaceState(null, '', url.toString());
+    }
+  }, [state.phase, state.resultId, resultId]);
+
+  const getShareUrl = useCallback(() => {
+    if (state.resultId) {
+      return `${window.location.origin}/predict?id=${state.resultId}`;
+    }
+    return window.location.href;
+  }, [state.resultId]);
+
+  const handleShare = useCallback(async () => {
+    const shareUrl = getShareUrl();
+    const shareTitle = homeTeam && awayTeam
+      ? `AI预言家: ${homeTeam.nameCn} vs ${awayTeam.nameCn}`
+      : '世界杯嘴替 · AI预言家';
+    const shareText = state.poster?.quote || '来看看 AI 怎么预测比赛结果！';
+
+    if (isWeChatBrowser()) {
+      setShowShareTip(true);
+      setTimeout(() => setShowShareTip(false), 3000);
+      try {
+        await navigator.clipboard.writeText(shareUrl);
+        setCopySuccess(true);
+        setTimeout(() => setCopySuccess(false), 2000);
+      } catch {
+        /* clipboard not available */
+      }
+      return;
+    }
+
+    if (navigator.share) {
+      try {
+        await navigator.share({ title: shareTitle, text: shareText, url: shareUrl });
+        return;
+      } catch { /* user cancelled or share failed */ }
+    }
+
+    try {
+      await navigator.clipboard.writeText(shareUrl);
+      setCopySuccess(true);
+      setTimeout(() => setCopySuccess(false), 2000);
+    } catch {
+      /* fallback: do nothing */
+    }
+  }, [getShareUrl, homeTeam, awayTeam, state.poster]);
+
+  if (!resultId && !homeTeam || !resultId && !awayTeam) {
+    if (!homeTeam || !awayTeam) {
+      return (
+        <div className="flex flex-col items-center justify-center min-h-screen p-4">
+          <p className="text-gray-400 mb-4">未找到指定球队</p>
+          <button onClick={() => router.push('/')} className="text-[#e94560] underline">
+            返回首页
+          </button>
+        </div>
+      );
+    }
+  }
+
+  if (resultId && state.phase === 'error') {
     return (
       <div className="flex flex-col items-center justify-center min-h-screen p-4">
-        <p className="text-gray-400 mb-4">未找到指定球队</p>
+        <p className="text-gray-400 mb-2">😵 {state.error}</p>
         <button onClick={() => router.push('/')} className="text-[#e94560] underline">
-          返回首页
+          返回首页重新预测
         </button>
+      </div>
+    );
+  }
+
+  if (resultId && !homeTeam && !awayTeam && state.phase !== 'done') {
+    return (
+      <div className="flex items-center justify-center min-h-screen">
+        <motion.div
+          animate={{ opacity: [0.3, 1, 0.3] }}
+          transition={{ duration: 1.5, repeat: Infinity }}
+          className="text-gray-500"
+        >
+          加载预测结果...
+        </motion.div>
       </div>
     );
   }
@@ -73,7 +168,6 @@ function PredictContent() {
 
   return (
     <div className="min-h-screen px-4 py-6">
-      {/* Back button */}
       <button
         onClick={() => router.push('/')}
         className="text-sm text-gray-500 hover:text-gray-300 mb-4 flex items-center gap-1"
@@ -81,17 +175,16 @@ function PredictContent() {
         ← 返回
       </button>
 
-      {/* VS Header */}
-      <MatchVS homeTeam={homeTeam} awayTeam={awayTeam} />
+      {homeTeam && awayTeam && (
+        <MatchVS homeTeam={homeTeam} awayTeam={awayTeam} />
+      )}
 
-      {/* Fun Wait (over limit) */}
       <AnimatePresence>
         {currentPhase === 'wait' && (
           <FunWait message={state.waitMessage} />
         )}
       </AnimatePresence>
 
-      {/* Progress */}
       {currentPhase !== 'idle' && currentPhase !== 'wait' && currentPhase !== 'error' && currentPhase !== 'done' && (
         <motion.div
           initial={{ opacity: 0 }}
@@ -120,7 +213,6 @@ function PredictContent() {
         </motion.div>
       )}
 
-      {/* Agent A: Loading */}
       <AnimatePresence>
         {isAgentALoading && (
           <motion.div exit={{ opacity: 0, height: 0, marginBottom: 0 }} className="mb-3">
@@ -129,9 +221,8 @@ function PredictContent() {
         )}
       </AnimatePresence>
 
-      {/* Agent A: Data Miner Panel */}
       <AnimatePresence>
-        {state.agentAData && (
+        {state.agentAData && homeTeam && awayTeam && (
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
@@ -148,9 +239,8 @@ function PredictContent() {
         )}
       </AnimatePresence>
 
-      {/* Probability Bar */}
       <AnimatePresence>
-        {state.prediction && pi >= phaseIndex('quant') && (
+        {state.prediction && homeTeam && awayTeam && pi >= phaseIndex('quant') && (
           <motion.div
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
@@ -166,7 +256,6 @@ function PredictContent() {
         )}
       </AnimatePresence>
 
-      {/* Agent B: Loading */}
       <AnimatePresence>
         {isAgentBLoading && pi >= phaseIndex('agent-b') && (
           <motion.div exit={{ opacity: 0, height: 0, marginBottom: 0 }} className="mb-3">
@@ -175,7 +264,6 @@ function PredictContent() {
         )}
       </AnimatePresence>
 
-      {/* Agent B: Conspiracy Panel */}
       <AnimatePresence>
         {state.agentBData && (
           <motion.div
@@ -188,7 +276,6 @@ function PredictContent() {
         )}
       </AnimatePresence>
 
-      {/* Agent C: Loading */}
       <AnimatePresence>
         {isAgentCLoading && (
           <motion.div exit={{ opacity: 0, height: 0, marginBottom: 0 }} className="mb-3">
@@ -197,9 +284,8 @@ function PredictContent() {
         )}
       </AnimatePresence>
 
-      {/* Agent C: Roaster Panel */}
       <AnimatePresence>
-        {state.agentCData && (
+        {state.agentCData && homeTeam && awayTeam && (
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
@@ -214,7 +300,6 @@ function PredictContent() {
         )}
       </AnimatePresence>
 
-      {/* Agent D: Loading */}
       <AnimatePresence>
         {isAgentDLoading && (
           <motion.div exit={{ opacity: 0, height: 0, marginBottom: 0 }} className="mb-3">
@@ -223,15 +308,13 @@ function PredictContent() {
         )}
       </AnimatePresence>
 
-      {/* Result Section */}
       <AnimatePresence>
-        {currentPhase === 'done' && state.poster && state.prediction && (
+        {currentPhase === 'done' && state.poster && state.prediction && homeTeam && awayTeam && (
           <motion.div
             initial={{ opacity: 0, y: 30 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.2 }}
           >
-            {/* Winner & Stars */}
             <div className="bg-gradient-to-r from-[#e94560]/20 to-[#f5a623]/20 rounded-xl p-4 border border-[#e94560]/30 text-center mt-4">
               <div className="text-xs text-gray-400 mb-1">预言家的终极预测</div>
               <div className="text-2xl font-black mb-1">{state.poster.title}</div>
@@ -243,7 +326,6 @@ function PredictContent() {
               </div>
             </div>
 
-            {/* Share Poster */}
             <SharePoster
               homeTeam={homeTeam}
               awayTeam={awayTeam}
@@ -251,10 +333,8 @@ function PredictContent() {
               poster={state.poster}
             />
 
-            {/* Tip Card */}
             <TipCard />
 
-            {/* Actions */}
             <div className="flex gap-3 mt-4">
               <button
                 onClick={() => {
@@ -267,27 +347,44 @@ function PredictContent() {
                 🔄 再来一场
               </button>
               <button
-                onClick={() => {
-                  if (navigator.share) {
-                    navigator.share({
-                      title: `AI预言家: ${homeTeam.nameCn} vs ${awayTeam.nameCn}`,
-                      text: `${state.poster?.quote || ''}`,
-                      url: window.location.href,
-                    }).catch(() => {});
-                  }
-                }}
+                onClick={handleShare}
                 className="flex-1 bg-gradient-to-r from-[#e94560] to-[#c62a47] rounded-xl py-3
-                  text-sm font-medium text-white active:scale-95"
+                  text-sm font-medium text-white active:scale-95 relative"
               >
-                📤 分享给好友
+                {copySuccess ? '✅ 链接已复制' : '📤 分享给好友'}
               </button>
             </div>
           </motion.div>
         )}
       </AnimatePresence>
 
-      {/* Error State */}
-      {currentPhase === 'error' && (
+      {/* WeChat share tip overlay */}
+      <AnimatePresence>
+        {showShareTip && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-50 bg-black/70 flex flex-col items-end pt-4 pr-4"
+            onClick={() => setShowShareTip(false)}
+          >
+            <div className="bg-white rounded-2xl p-5 max-w-[260px] text-center">
+              <div className="text-4xl mb-2">↗️</div>
+              <div className="text-gray-800 text-sm font-medium mb-1">
+                点击右上角「...」按钮
+              </div>
+              <div className="text-gray-500 text-xs">
+                选择「发送给朋友」或「分享到朋友圈」
+              </div>
+              <div className="text-green-600 text-xs mt-2">
+                链接已复制到剪贴板，也可直接粘贴发送
+              </div>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {currentPhase === 'error' && !resultId && (
         <motion.div
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
@@ -296,9 +393,7 @@ function PredictContent() {
           <div className="text-red-400 text-sm mb-2">😵 AI 预言家翻车了</div>
           <div className="text-xs text-gray-500 mb-3">{state.error}</div>
           <button
-            onClick={() => {
-              window.location.reload();
-            }}
+            onClick={() => { window.location.reload(); }}
             className="text-sm text-[#e94560] underline"
           >
             重试一下
@@ -306,8 +401,7 @@ function PredictContent() {
         </motion.div>
       )}
 
-      {/* Loading indicator */}
-      {isLoading && currentPhase !== 'wait' && currentPhase !== 'error' && (
+      {isLoading && currentPhase !== 'wait' && currentPhase !== 'error' && currentPhase !== 'done' && (
         <div className="text-center text-xs text-gray-600 mt-4">
           <motion.div
             animate={{ opacity: [0.3, 1, 0.3] }}

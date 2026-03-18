@@ -8,6 +8,7 @@ export type Phase = 'idle' | 'wait' | 'agent-a' | 'quant' | 'agent-b' | 'agent-c
 
 export interface PredictState {
   phase: Phase;
+  resultId: string | null;
   agentAData: AgentAData | null;
   agentBData: AgentBData | null;
   agentCData: AgentCData | null;
@@ -19,6 +20,7 @@ export interface PredictState {
 
 const initialState: PredictState = {
   phase: 'idle',
+  resultId: null,
   agentAData: null,
   agentBData: null,
   agentCData: null,
@@ -35,6 +37,38 @@ export function usePredict() {
   const reset = useCallback(() => {
     setState(initialState);
     setIsLoading(false);
+  }, []);
+
+  const loadResult = useCallback(async (id: string) => {
+    setIsLoading(true);
+    setState({ ...initialState, phase: 'agent-a' });
+
+    try {
+      const res = await fetch(`/api/result/${id}`);
+      if (!res.ok) {
+        const err = await res.json();
+        setState(prev => ({ ...prev, phase: 'error', error: err.error || '加载失败' }));
+        return;
+      }
+
+      const data = await res.json();
+      setState({
+        phase: 'done',
+        resultId: data.id,
+        agentAData: data.agentAData,
+        agentBData: data.agentBData,
+        agentCData: data.agentCData,
+        prediction: data.prediction,
+        poster: data.poster,
+        waitMessage: '',
+        error: '',
+      });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : '网络错误';
+      setState(prev => ({ ...prev, phase: 'error', error: message }));
+    } finally {
+      setIsLoading(false);
+    }
   }, []);
 
   const startPrediction = useCallback(async (
@@ -84,7 +118,7 @@ export function usePredict() {
           if (!jsonStr) continue;
 
           try {
-            const event = JSON.parse(jsonStr) as PipelineEvent & { phase: string; data?: string };
+            const event = JSON.parse(jsonStr) as PipelineEvent & { phase: string; data?: string; resultId?: string };
 
             switch (event.phase) {
               case 'wait':
@@ -127,6 +161,7 @@ export function usePredict() {
                 setState(prev => ({
                   ...prev,
                   phase: 'done',
+                  resultId: event.resultId || null,
                   prediction: event.prediction || prev.prediction,
                   poster: event.poster || prev.poster,
                   agentAData: event.agentAData || prev.agentAData,
@@ -149,5 +184,5 @@ export function usePredict() {
     }
   }, []);
 
-  return { state, isLoading, startPrediction, reset };
+  return { state, isLoading, startPrediction, loadResult, reset };
 }
