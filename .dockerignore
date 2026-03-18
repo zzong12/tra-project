@@ -1,6 +1,10 @@
 node_modules
 .next
 .git
-data/app.db
-.env.local
+.gitignore
 *.md
+.env*
+!.env.example
+data/*.db
+data/*.db-*
+.DS_Store
