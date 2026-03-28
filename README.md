@@ -1,36 +1,40 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# tra-project
 
-## Getting Started
+2026 世界杯趣味预测与对阵分析工具，基于 Next.js App Router、SQLite 和结构化足球数据快照。
 
-First, run the development server:
+## 本地开发
 
 ```bash
+npm install
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+默认开发端口遵循 Next.js 配置。需要真实功能时，请先复制 `.env.example` 为 `.env.local` 并填入自己的 API 密钥。
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## 常用命令
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+```bash
+npm test
+npm run lint
+npx next build --webpack
+```
 
-## Learn More
+- `npm test`: 运行 Vitest 单元与接口测试
+- `npm run lint`: 运行 ESLint
+- `npx next build --webpack`: 生产构建校验
 
-To learn more about Next.js, take a look at the following resources:
+## 目录概览
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+- `app/`: 页面与 API 路由
+- `components/`: 前端组件
+- `lib/`: 数据同步、预测、数据库与 agent 逻辑
+- `tests/`: 单元测试
+- `data/teams-list.ts`: 球队基础名单
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## 配置与数据
 
-## Deploy on Vercel
+- 本地数据库默认位于 `data/app.db`
+- 运行时配置见 `.env.example`
+- 部署说明见 `DEPLOYMENT.md`
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+提交前请确认未包含 `.env.local`、SQLite 数据库文件或其他本地敏感信息。

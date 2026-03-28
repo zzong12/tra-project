@@ -5,6 +5,10 @@ export interface Team {
   confederation: string;
 }
 
+function normalizeTeamToken(value: string): string {
+  return value.trim().toLowerCase().replace(/[^a-z0-9\u4e00-\u9fa5]+/g, '');
+}
+
 export const TEAMS: Team[] = [
   { name: "Argentina", nameCn: "阿根廷", flag: "🇦🇷", confederation: "CONMEBOL" },
   { name: "Brazil", nameCn: "巴西", flag: "🇧🇷", confederation: "CONMEBOL" },
@@ -57,3 +61,15 @@ export const TEAMS: Team[] = [
 ];
 
 export const TEAM_MAP = new Map(TEAMS.map(t => [t.name, t]));
+export const TEAM_ALIAS_MAP = new Map<string, Team>();
+
+for (const team of TEAMS) {
+  TEAM_ALIAS_MAP.set(normalizeTeamToken(team.name), team);
+  TEAM_ALIAS_MAP.set(normalizeTeamToken(team.nameCn), team);
+}
+
+export function resolveTeamName(input: string): string | null {
+  const normalized = normalizeTeamToken(input);
+  if (!normalized) return null;
+  return TEAM_ALIAS_MAP.get(normalized)?.name ?? null;
+}

@@ -94,10 +94,10 @@ export default function HomePage() {
         className="mt-6 grid grid-cols-2 gap-3"
       >
         {[
-          { emoji: '🤓', title: '数据搬运工', desc: '实时联网搜索最新数据' },
-          { emoji: '🕵️', title: '阴谋论者', desc: '过度解读+玄学因子' },
-          { emoji: '🎙️', title: '毒舌评论员', desc: '黄健翔激情版段子手' },
-          { emoji: '🎨', title: '海报文案师', desc: '金句提炼可分享' },
+          { emoji: '🤓', title: '数据快照库', desc: '本地快照优先，定向同步补新数据' },
+          { emoji: '📊', title: '概率模型', desc: '先出胜平负核心结论' },
+          { emoji: '🎙️', title: '趣味包装器', desc: '毒舌解说与金句后补齐' },
+          { emoji: '🎨', title: '分享海报', desc: '可生成结果图直接转发' },
         ].map(({ emoji, title, desc }) => (
           <div key={title} className="bg-[#1a1a2e]/60 rounded-xl p-3 border border-gray-800/50">
             <div className="text-2xl mb-1">{emoji}</div>
@@ -117,8 +117,8 @@ export default function HomePage() {
         <div className="text-sm font-medium text-gray-300 mb-2">🎮 怎么玩？</div>
         <ol className="text-xs text-gray-500 space-y-1.5">
           <li>1. 选择你想预测的两支球队</li>
-          <li>2. AI 四大智能体联手分析（实时搜索+玄学加持）</li>
-          <li>3. 收获一份让你笑出声的"伪专业"预测报告</li>
+          <li>2. 先读取本地比赛快照并快速算出概率</li>
+          <li>3. 再补上让你笑出声的&ldquo;伪专业&rdquo;解说</li>
           <li>4. 生成海报分享到朋友圈，看朋友们的反应</li>
         </ol>
         <div className="text-xs text-gray-600 mt-2">

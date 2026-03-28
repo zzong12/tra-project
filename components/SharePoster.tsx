@@ -1,6 +1,7 @@
 'use client';
 
 import { useRef, useState } from 'react';
+import Image from 'next/image';
 import type { PredictionResult } from '@/lib/prediction/elo-engine';
 import type { PosterData } from '@/lib/agents/agent-d-poster';
 import type { Team } from '@/data/teams-list';
@@ -118,7 +119,14 @@ export default function SharePoster({ homeTeam, awayTeam, prediction, poster }: 
           onClick={() => setImageUrl('')}
         >
           <div onClick={e => e.stopPropagation()} className="max-w-sm w-full">
-            <img src={imageUrl} alt="分享海报" className="w-full rounded-xl shadow-2xl" />
+            <Image
+              src={imageUrl}
+              alt="分享海报"
+              width={375}
+              height={667}
+              unoptimized
+              className="w-full rounded-xl shadow-2xl"
+            />
             <p className="text-center text-sm text-gray-400 mt-3">长按图片保存到相册</p>
             <button
               onClick={() => setImageUrl('')}

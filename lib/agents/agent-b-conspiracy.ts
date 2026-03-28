@@ -4,14 +4,15 @@ import { AGENT_B_SYSTEM } from './prompts';
 import type { AgentBData } from './types';
 
 const FALLBACK: AgentBData = {
-  conspiracies: [
-    { id: 1, title: '数据异常！', content: '双方近期数据出现诡异波动...', suspicionLevel: 3, emoji: '🔍', tag: '数据异常' },
+  headline: '战术阴谋论者判断',
+  summary: '双方近期数据有波动，场面大概率不会一条直线走到底。',
+  reasoningSteps: [
+    '纸面优势存在，但不代表比赛过程会省心。',
+    '一旦中场节奏被打乱，悬念就会重新长出来。',
+    '越是大家觉得稳，越容易先出现一点剧情。',
   ],
-  mysticFactors: [
-    { label: '球衣风水', emoji: '👕', favorTeam: 'neutral' },
-  ],
-  cliffhanger: '但真正的悬念，或许要等到开场哨响的那一刻...',
-  dramaticVerdict: '这场比赛的结果，早已被某种不可言说的力量注定。',
+  conclusion: '这场比赛的结果，仍会被数据与波动共同拉扯。',
+  suspicionLevel: 3,
 };
 
 export async function runAgentB(dataReport: string, eloSummary: string): Promise<AgentBData> {

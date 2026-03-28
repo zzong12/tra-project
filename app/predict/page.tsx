@@ -26,10 +26,10 @@ function phaseIndex(p: Phase): number {
 }
 
 const AGENT_LOADING_CONFIG = {
-  'agent-a': { emoji: '🤓', title: '数据搬运工', subtitle: 'Data Miner · 实时搜索数据中', color: '#4a9eff' },
-  'agent-b': { emoji: '🕵️', title: '战术阴谋论者', subtitle: 'Conspiracy Theorist · 深度解读中', color: '#a855f7' },
-  'agent-c': { emoji: '🎙️', title: '毒舌评论员', subtitle: 'The Roaster · 撰写毒舌报告', color: '#e94560' },
-  'agent-d': { emoji: '🎨', title: '海报文案师', subtitle: 'Meme Lord · 提炼金句中', color: '#f5a623' },
+  'agent-a': { emoji: '🤓', title: '数据搬运工', subtitle: 'Data Miner · 本地快照装载中', color: '#4a9eff' },
+  'agent-b': { emoji: '🕵️', title: '战术阴谋论者', subtitle: 'Entertainment Pack · 趣味内容加速生成', color: '#a855f7' },
+  'agent-c': { emoji: '🎙️', title: '毒舌评论员', subtitle: 'The Roaster · 补充节目效果', color: '#e94560' },
+  'agent-d': { emoji: '🎨', title: '海报文案师', subtitle: 'Poster · 输出分享文案', color: '#f5a623' },
 };
 
 function isWeChatBrowser(): boolean {
@@ -192,7 +192,7 @@ function PredictContent() {
           className="mb-4"
         >
           <div className="text-xs text-gray-500 mb-2 text-center">
-            四大智能体正在联手分析...
+            核心概率已优先计算，趣味内容正在补齐...
           </div>
           <div className="flex gap-1">
             {['agent-a', 'quant', 'agent-b', 'agent-c', 'agent-d'].map((phase, i) => {
@@ -228,6 +228,16 @@ function PredictContent() {
             animate={{ opacity: 1 }}
             className="mb-3"
           >
+            {(state.dataSyncedAt || state.dataVersion) && (
+              <div className="mb-3 rounded-xl border border-cyan-500/20 bg-cyan-500/5 px-3 py-2 text-[11px] text-cyan-100">
+                数据快照 {state.dataVersion ? `· ${state.dataVersion}` : ''} {state.dataSyncedAt ? `· 同步于 ${state.dataSyncedAt}` : ''}
+              </div>
+            )}
+            {state.agentAData.hasReliableData === false && (
+              <div className="mb-3 rounded-xl border border-yellow-500/20 bg-yellow-500/5 px-3 py-2 text-[11px] text-yellow-100">
+                当前只完成了核心概率计算，详细球队、球员和交锋信息仍待同步。
+              </div>
+            )}
             <DataMinerPanel
               data={state.agentAData}
               homeTeamName={homeTeam.nameCn}
@@ -315,6 +325,11 @@ function PredictContent() {
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.2 }}
           >
+            {state.funFallback && (
+              <div className="bg-yellow-500/10 border border-yellow-500/30 rounded-xl p-3 text-center text-xs text-yellow-200 mt-4">
+                趣味解说已切到极速兜底文案，核心概率和数据结论不受影响。
+              </div>
+            )}
             <div className="bg-gradient-to-r from-[#e94560]/20 to-[#f5a623]/20 rounded-xl p-4 border border-[#e94560]/30 text-center mt-4">
               <div className="text-xs text-gray-400 mb-1">预言家的终极预测</div>
               <div className="text-2xl font-black mb-1">{state.poster.title}</div>
@@ -407,7 +422,7 @@ function PredictContent() {
             animate={{ opacity: [0.3, 1, 0.3] }}
             transition={{ duration: 1.5, repeat: Infinity }}
           >
-            AI 智能体工作中...请耐心等待 ⏳
+            核心结果会优先返回，趣味解说随后补齐 ⏳
           </motion.div>
         </div>
       )}

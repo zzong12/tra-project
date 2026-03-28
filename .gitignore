@@ -33,6 +33,8 @@ yarn-error.log*
 # env files
 .env*
 !.env.example
+.envrc
+.npmrc
 
 # vercel
 .vercel
@@ -44,9 +46,29 @@ next-env.d.ts
 # sqlite database
 /data/*.db
 /data/*.db-*
+*.db
+*.db-*
+*.sqlite
+*.sqlite3
+*.sqlite-shm
+*.sqlite-wal
 
 # docker
 docker-compose.override.yml
 
 # playwright / local tooling
 .playwright-mcp/
+playwright-report/
+test-results/
+
+# local logs
+*.log
+sync-cron.log
+
+# keys / certs / local secrets
+*.key
+*.crt
+*.p12
+*.pfx
+*.secret
+secrets.*

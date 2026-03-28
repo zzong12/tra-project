@@ -31,6 +31,9 @@ export async function GET(
     agentBData: JSON.parse(row.agentBData),
     agentCData: JSON.parse(row.agentCData),
     poster: JSON.parse(row.poster),
+    funFallback: row.funFallback,
+    dataVersion: row.dataVersion,
+    dataSyncedAt: row.dataSyncedAt,
     createdAt: row.createdAt,
   });
 }

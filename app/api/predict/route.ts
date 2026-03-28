@@ -40,8 +40,6 @@ export async function POST(req: NextRequest) {
             type: 'start',
             data: `您今天已经是第 ${count + 1} 次求预测了，AI 表示压力很大... 正在启动备用预测引擎 🔧`,
           })}\n\n`));
-
-          await new Promise(resolve => setTimeout(resolve, 3000));
         }
 
         const pipeline = runPipeline(homeTeam, awayTeam, isNeutral);
@@ -68,6 +66,9 @@ export async function POST(req: NextRequest) {
               agentBData: JSON.stringify(doneEvent.agentBData),
               agentCData: JSON.stringify(doneEvent.agentCData),
               poster: JSON.stringify(doneEvent.poster),
+              funFallback: doneEvent.funFallback ?? false,
+              dataVersion: doneEvent.dataVersion ?? 'seed-v1',
+              dataSyncedAt: doneEvent.dataSyncedAt ?? null,
             }).run();
 
             const enriched = { ...doneEvent, resultId };

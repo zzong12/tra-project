@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 
 const STORAGE_KEY = 'wc-roaster-device-id';
 
@@ -22,16 +22,15 @@ function generateId(): string {
 }
 
 export function useDeviceId() {
-  const [deviceId, setDeviceId] = useState<string>('');
-
-  useEffect(() => {
+  const [deviceId] = useState<string>(() => {
+    if (typeof window === 'undefined') return '';
     let id = localStorage.getItem(STORAGE_KEY);
     if (!id) {
       id = generateId();
       localStorage.setItem(STORAGE_KEY, id);
     }
-    setDeviceId(id);
-  }, []);
+    return id;
+  });
 
   return deviceId;
 }

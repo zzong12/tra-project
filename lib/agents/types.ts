@@ -5,6 +5,10 @@ export interface PlayerCard {
   status: 'fire' | 'normal' | 'injured' | 'doubt';
   statusText: string;
   highlight: string;
+  searchKeywords?: string[];
+  source?: string;
+  isReliable?: boolean;
+  snapshotUpdatedAt?: string;
 }
 
 export interface TeamProfile {
@@ -18,8 +22,25 @@ export interface TeamProfile {
     form: number;
   };
   keyPlayers: PlayerCard[];
+  allPlayers?: PlayerCard[];
   recentForm: string;
   style: string;
+  source?: string;
+  isReliable?: boolean;
+  snapshotUpdatedAt?: string;
+  verifiedPlayerCount?: number;
+  totalPlayerCount?: number;
+  squadCompleteness?: 'full' | 'partial' | 'fallback-filled';
+}
+
+export interface H2HMatchItem {
+  date: string;
+  competition: string;
+  homeTeam: string;
+  awayTeam: string;
+  score: string;
+  perspectiveResult: 'W' | 'D' | 'L';
+  note?: string;
 }
 
 export interface H2HRecord {
@@ -29,6 +50,11 @@ export interface H2HRecord {
   awayWins: number;
   lastFiveResults: string[];
   memorableMatch: string;
+  allMatches?: H2HMatchItem[];
+  source?: string;
+  isReliable?: boolean;
+  snapshotUpdatedAt?: string;
+  isComplete?: boolean;
 }
 
 export interface AgentAData {
@@ -36,22 +62,16 @@ export interface AgentAData {
   awayTeam: TeamProfile;
   h2h: H2HRecord;
   verdict: string;
-}
-
-export interface ConspiracyItem {
-  id: number;
-  title: string;
-  content: string;
-  suspicionLevel: 1 | 2 | 3 | 4 | 5;
-  emoji: string;
-  tag: string;
+  availabilityNote?: string;
+  hasReliableData?: boolean;
 }
 
 export interface AgentBData {
-  conspiracies: ConspiracyItem[];
-  mysticFactors: { label: string; emoji: string; favorTeam: 'home' | 'away' | 'neutral' }[];
-  cliffhanger: string;
-  dramaticVerdict: string;
+  headline: string;
+  summary: string;
+  reasoningSteps: string[];
+  conclusion: string;
+  suspicionLevel: 1 | 2 | 3 | 4 | 5;
 }
 
 export interface RoastSection {

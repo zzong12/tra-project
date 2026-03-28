@@ -59,8 +59,37 @@ export function useQuota() {
   }, []);
 
   useEffect(() => {
-    refresh();
-  }, [refresh]);
+    if (!deviceId) return;
+    let active = true;
+
+    void (async () => {
+      try {
+        const res = await fetch('/api/quota', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ deviceId }),
+        });
+        if (!res.ok || !active) return;
+        const next = await res.json();
+        if (active) {
+          setQuota(next);
+        }
+      } catch {
+        if (!active) return;
+        const local = getLocalQuota();
+        setQuota({
+          count: local.count,
+          remaining: Math.max(0, 3 - local.count),
+          limit: 3,
+          isOverLimit: local.count >= 3,
+        });
+      }
+    })();
+
+    return () => {
+      active = false;
+    };
+  }, [deviceId]);
 
   return { ...quota, deviceId, refresh, incrementLocal };
 }

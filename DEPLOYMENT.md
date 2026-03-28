@@ -1,229 +1,110 @@
-# 世界杯嘴替 · AI预言家 - 部署指南
+# tra-project 部署指南
 
-## 📋 部署前准备
+## 当前部署方式
 
-### 环境要求
+项目使用 Next.js `standalone` 输出，容器内直接运行 `node server.js`。  
+推荐流程是：
 
-| 项目 | 要求 |
-|------|------|
-| Node.js | >= 18.17.0 |
-| Docker | >= 20.10 |
-| Docker Compose | >= 2.0 |
+1. 本地执行测试、lint、构建
+2. 本地构建 Linux/amd64 镜像并 push 到镜像仓库
+3. 将 `docker-compose.yml`、`.env.local` 和本地 `data/app.db` 上传到远端
+4. 远端仅执行 `docker pull && docker compose up -d`，若主机只有旧版 `docker-compose`，脚本会自动回退
+5. 远端主机用 `cron` 定时触发 `/api/admin/sync`
 
-### 必需 API Key
+## 运行前提
 
-| 密钥 | 用途 | 获取地址 |
-|------|------|----------|
-| `OPENAI_API_KEY` | 智谱 BigModel GLM-4-Flash | [open.bigmodel.cn](https://open.bigmodel.cn) |
-| `TAVILY_API_KEY` | 实时搜索球队数据 | [tavily.com](https://tavily.com) |
+- Docker >= 20.10
+- Docker Compose v2 优先；如远端只有旧版 `docker-compose`，部署脚本会自动兼容
+- Node.js >= 20，仅用于本地构建前校验
+- 远端开放 `3002`
 
-### 端口说明
+## 必需环境变量
 
-| 端口 | 用途 |
-|------|------|
-| 3002 | 本项目（tra-project） |
-| 3000 | 已被占用（hr-assistant） |
-| 3001 | 已被占用（开发服务器） |
-
----
-
-## 🚀 部署方式
-
-### 方式1: Docker Compose 部署（推荐）
-
-#### 1. 配置环境变量
+`.env.local` 至少需要：
 
 ```bash
-# 在项目根目录创建 .env 文件（docker-compose 自动读取）
-cat > .env << 'EOF'
-OPENAI_API_KEY=your_zhipu_api_key_here
-OPENAI_BASE_URL=https://open.bigmodel.cn/api/coding/paas/v4
-TAVILY_API_KEY=your_tavily_api_key_here
-EOF
+OPENAI_API_KEY=...
+OPENAI_BASE_URL=...
+TAVILY_API_KEY=...
+SYNC_SECRET=...
+
+DATA_SYNC_SOURCE_POLICY=authoritative-first
+DATA_SYNC_SCHEDULE_MODE=interval
+DATA_SYNC_INTERVAL_MINUTES=720
+DATA_SYNC_TARGET_TEAMS=Argentina,Brazil,France,England,Spain,Germany,Portugal,Japan,USA,Mexico
+DATA_SYNC_TARGET_MATCHES=Argentina:Brazil;France:England;Spain:Germany
+DATA_SYNC_ENABLE_FIFA_RANKING=true
+DATA_SYNC_ENABLE_TAVILY_SUPPLEMENT=true
+DATA_SYNC_RANKING_SOURCE=fifa
+DATA_SYNC_ELO_SOURCE=world-football-elo
+DATA_SYNC_PLAYER_LOOKUP_SOURCE=hybrid
+DATA_SYNC_PLAYER_LOOKUP_CACHE_HOURS=12
 ```
 
-或者直接从 `.env.local` 提取：
-```bash
-grep -E "^(OPENAI_|TAVILY_)" .env.local > .env
-```
+SQLite 默认使用容器内 `/app/data/app.db`，由宿主机 `./data/app.db` 挂载提供。
 
-#### 2. 构建并启动
+## 一键部署
 
-```bash
-docker-compose up -d --build
-```
+仓库内脚本 `scripts/deploy.sh` 会完成：
 
-#### 3. 验证服务
+- 本地 `npm test`
+- 本地 `npm run lint`
+- 本地 `npx next build --webpack`
+- 本地 `docker build --platform linux/amd64`
+- 本地 `docker push`
+- 上传 `docker-compose.yml`、`.env.local`、`data/app.db`
+- 远端 `docker pull && docker compose up -d`，若无 `docker compose` 则回退 `docker-compose up -d`
+- 安装远端 `cron`，每小时触发一次 scheduled sync
+- 验证远端容器、数据库文件和同步接口
 
-```bash
-# 查看容器状态
-docker-compose ps
-
-# 查看日志
-docker-compose logs -f tra-project
-
-# 健康检查
-curl http://localhost:3002
-```
-
-#### 4. 停止服务
-
-```bash
-docker-compose down
-```
-
----
-
-### 方式2: VPS 部署（使用 PM2）
-
-#### 1. 安装 Node.js 和 PM2
+执行：
 
 ```bash
-# Ubuntu/Debian
-curl -fsSL https://deb.nodesource.com/setup_20.x | sudo -E bash -
-sudo apt-get install -y nodejs
-sudo npm install -g pm2
+chmod +x scripts/deploy.sh
+./scripts/deploy.sh
 ```
 
-#### 2. 克隆并配置
+## 手工远端检查
 
 ```bash
-git clone <your-repo-url>
-cd tra-project
-npm install
+ssh <deploy-user>@<deploy-host>
+cd /srv/tra-project
+
+docker compose ps  # 如果远端只有旧版插件，则改用 docker-compose ps
+ls -lh data/app.db
+docker compose logs --tail=200 tra-project  # 如果远端只有旧版插件，则改用 docker-compose logs --tail=200 tra-project
 ```
 
-#### 3. 配置环境变量
+检查同步配置：
 
 ```bash
-cat > .env.local << 'EOF'
-OPENAI_API_KEY=your_zhipu_api_key_here
-OPENAI_BASE_URL=https://open.bigmodel.cn/api/coding/paas/v4
-TAVILY_API_KEY=your_tavily_api_key_here
-EOF
+SYNC_SECRET=$(grep '^SYNC_SECRET=' .env.local | cut -d= -f2-)
+curl http://127.0.0.1:3002/api/admin/sync \
+  -H "Authorization: Bearer $SYNC_SECRET"
 ```
 
-#### 4. 构建并启动
+强制执行一次计划同步：
 
 ```bash
-npm run build
-PORT=3002 pm2 start npm --name "tra-project" -- start
-pm2 save
-pm2 startup
+curl -X POST http://127.0.0.1:3002/api/admin/sync \
+  -H "Authorization: Bearer $SYNC_SECRET" \
+  -H "Content-Type: application/json" \
+  -d '{"mode":"scheduled","force":true}'
 ```
 
-#### 5. 配置 Nginx 反向代理
+## 定时任务
 
-```nginx
-server {
-    listen 80;
-    server_name your-domain.com;
-
-    location / {
-        proxy_pass http://localhost:3002;
-        proxy_http_version 1.1;
-        proxy_set_header Upgrade $http_upgrade;
-        proxy_set_header Connection 'upgrade';
-        proxy_set_header Host $host;
-        proxy_cache_bypass $http_upgrade;
-        proxy_read_timeout 120s;
-        proxy_buffering off;
-    }
-}
-```
+远端使用主机 `cron`，每小时调用一次：
 
 ```bash
-sudo ln -s /etc/nginx/sites-available/tra-project /etc/nginx/sites-enabled/
-sudo nginx -t
-sudo systemctl reload nginx
+0 * * * * cd /srv/tra-project && SYNC_SECRET=$(grep '^SYNC_SECRET=' .env.local | cut -d= -f2-) && curl -fsS -X POST http://127.0.0.1:3002/api/admin/sync -H "Authorization: Bearer $SYNC_SECRET" -H "Content-Type: application/json" -d '{"mode":"scheduled"}' >> /srv/tra-project/sync-cron.log 2>&1
 ```
 
-> **注意**: `proxy_read_timeout` 设置为 120s，因为 AI 预测 pipeline 需要 60-90 秒完成。  
-> `proxy_buffering off` 确保 SSE 流式传输正常工作。
+服务端会根据 `DATA_SYNC_SCHEDULE_MODE` 和 `DATA_SYNC_INTERVAL_MINUTES` 决定是否真正执行，所以 cron 可以比实际同步间隔更频繁。
 
-#### 6. 配置 SSL
+## 数据与验证建议
 
-```bash
-sudo apt install certbot python3-certbot-nginx
-sudo certbot --nginx -d your-domain.com
-```
-
----
-
-## 🔧 环境变量说明
-
-| 变量名 | 必需 | 说明 |
-|--------|------|------|
-| `OPENAI_API_KEY` | ✅ | 智谱 BigModel API 密钥 |
-| `OPENAI_BASE_URL` | ✅ | 智谱 OpenAI 兼容端点 |
-| `TAVILY_API_KEY` | ✅ | Tavily 搜索 API 密钥 |
-
----
-
-## 📊 运维
-
-### 日志查看
-
-```bash
-# Docker
-docker-compose logs -f tra-project
-
-# PM2
-pm2 logs tra-project
-```
-
-### 数据备份
-
-SQLite 数据库存储在 `data/app.db`：
-```bash
-tar -czf backup-$(date +%Y%m%d).tar.gz data/
-```
-
-### 更新部署
-
-**Docker:**
-```bash
-git pull
-docker-compose down
-docker-compose up -d --build
-```
-
-**PM2:**
-```bash
-git pull
-npm install
-npm run build
-pm2 restart tra-project
-```
-
----
-
-## 🐛 常见问题
-
-### 端口冲突
-```bash
-# 查看端口占用
-lsof -i :3002
-# 杀死进程
-kill -9 <PID>
-```
-
-### AI 预测超时
-- 确保 `proxy_read_timeout` >= 120s（Nginx）
-- 确保 `proxy_buffering off`（SSE 需要）
-- 智谱 API 响应通常需要 5-15s/agent，全程约 60-90s
-
-### Docker 构建失败（better-sqlite3）
-`better-sqlite3` 需要本地编译，Dockerfile 已包含 `python3 make g++`。  
-如仍失败，确保 Docker 有足够内存（建议 >= 2GB）。
-
-### 容器无法启动
-```bash
-docker logs tra-project
-docker-compose down
-docker-compose up -d --build
-```
-
----
-
-**端口: 3002 | 技术栈: Next.js + 智谱 GLM-4-Flash + Tavily + SQLite**
+- 部署后先确认 `48/48` 球队名单都在远端 DB 中
+- 至少抽查一组热门交锋，例如 `Argentina/Brazil`
+- 如果只更新镜像不更新数据，旧的 `data/app.db` 会继续被挂载使用
+- 如果要强制替换远端数据，以本地 `data/app.db` 为准重新上传

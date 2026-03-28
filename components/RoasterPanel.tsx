@@ -1,6 +1,7 @@
 'use client';
 
-import { motion } from 'framer-motion';
+import { useMemo, useState } from 'react';
+import { motion, AnimatePresence } from 'framer-motion';
 import type { AgentCData, RoastSection } from '@/lib/agents/types';
 
 interface Props {
@@ -17,165 +18,161 @@ const SECTION_CONFIG: Record<RoastSection['type'], {
     accent: 'text-red-400',
     border: 'border-red-500/30',
     bg: 'bg-red-500/5',
-    label: '毒舌嘲讽',
+    label: '毒舌',
   },
   hype: {
     icon: '🚀',
     accent: 'text-blue-400',
     border: 'border-blue-500/30',
     bg: 'bg-blue-500/5',
-    label: '高级捧杀',
+    label: '捧杀',
   },
   analysis: {
     icon: '📊',
     accent: 'text-cyan-400',
     border: 'border-cyan-500/30',
     bg: 'bg-cyan-500/5',
-    label: '数据分析',
+    label: '分析',
   },
   verdict: {
     icon: '⚖️',
     accent: 'text-yellow-400',
     border: 'border-yellow-500/30',
     bg: 'bg-gradient-to-r from-yellow-500/10 to-orange-500/10',
-    label: '终极预测',
+    label: '结论',
   },
 };
 
-function SectionCard({ section, index, homeTeamName, awayTeamName }: {
-  section: RoastSection; index: number; homeTeamName: string; awayTeamName: string;
-}) {
-  const cfg = SECTION_CONFIG[section.type];
-  const targetLabel = section.targetTeam === 'home' ? homeTeamName : section.targetTeam === 'away' ? awayTeamName : null;
-
-  return (
-    <motion.div
-      initial={{ opacity: 0, y: 15 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ delay: index * 0.12 }}
-      className={`rounded-xl p-3 border ${cfg.border} ${cfg.bg} relative`}
-    >
-      <div className="flex items-center gap-2 mb-2">
-        <span className="text-lg">{cfg.icon}</span>
-        <span className={`text-sm font-bold ${cfg.accent}`}>{section.title}</span>
-        <span className="text-[9px] px-1.5 py-0.5 rounded-full bg-white/5 text-gray-500 border border-gray-700">
-          {cfg.label}
-        </span>
-        {targetLabel && (
-          <span className={`ml-auto text-[9px] px-1.5 py-0.5 rounded-full ${
-            section.targetTeam === 'home' ? 'bg-blue-500/15 text-blue-300' : 'bg-red-500/15 text-red-300'
-          }`}>
-            {section.targetTeam === 'home' ? '📌' : '🎯'} {targetLabel}
-          </span>
-        )}
-      </div>
-      <p className="text-sm text-gray-300 leading-relaxed">{section.content}</p>
-    </motion.div>
-  );
+function targetName(section: RoastSection, homeTeamName: string, awayTeamName: string) {
+  if (section.targetTeam === 'home') return homeTeamName;
+  if (section.targetTeam === 'away') return awayTeamName;
+  return '两队';
 }
 
-function GoldenQuoteCard({ quotes }: { quotes: string[] }) {
+function CompactSection({
+  section,
+  homeTeamName,
+  awayTeamName,
+}: {
+  section: RoastSection;
+  homeTeamName: string;
+  awayTeamName: string;
+}) {
+  const cfg = SECTION_CONFIG[section.type];
+
   return (
-    <div className="bg-[#0f0f1f] rounded-xl p-3">
-      <div className="text-xs text-gray-500 mb-2 text-center">💎 金句合集</div>
-      <div className="space-y-2">
-        {quotes.map((quote, i) => (
-          <motion.div
-            key={i}
-            initial={{ opacity: 0, x: i % 2 === 0 ? -20 : 20 }}
-            animate={{ opacity: 1, x: 0 }}
-            transition={{ delay: 0.5 + i * 0.1 }}
-            className="flex items-start gap-2"
-          >
-            <span className="text-yellow-500 text-xs mt-0.5">❝</span>
-            <span className="text-sm text-yellow-200/90 italic flex-1">{quote}</span>
-            <span className="text-yellow-500 text-xs mt-0.5">❞</span>
-          </motion.div>
-        ))}
+    <div className={`rounded-xl border p-3 ${cfg.border} ${cfg.bg}`}>
+      <div className="flex items-center gap-2">
+        <span>{cfg.icon}</span>
+        <span className={`text-xs font-bold ${cfg.accent}`}>{cfg.label}</span>
+        <span className="text-[10px] text-gray-500">{targetName(section, homeTeamName, awayTeamName)}</span>
       </div>
+      <div className="mt-2 text-sm leading-relaxed text-gray-300">{section.content}</div>
     </div>
   );
 }
 
 export default function RoasterPanel({ data, homeTeamName, awayTeamName }: Props) {
-  const roastSections = data.sections.filter(s => s.type === 'roast');
-  const hypeSections = data.sections.filter(s => s.type === 'hype');
-  const analysisSections = data.sections.filter(s => s.type === 'analysis');
-  const verdictSections = data.sections.filter(s => s.type === 'verdict');
-  const orderedSections = [...analysisSections, ...roastSections, ...hypeSections, ...verdictSections];
+  const [expanded, setExpanded] = useState(false);
+
+  const primarySections = useMemo(() => {
+    const analysis = data.sections.find((section) => section.type === 'analysis');
+    const verdict = data.sections.find((section) => section.type === 'verdict');
+    const roast = data.sections.find((section) => section.type === 'roast');
+    return [analysis, verdict, roast].filter(Boolean) as RoastSection[];
+  }, [data.sections]);
+
+  const extraSections = useMemo(() => {
+    const used = new Set(primarySections);
+    return data.sections.filter((section) => !used.has(section));
+  }, [data.sections, primarySections]);
+
+  const quote = data.goldenQuotes[0];
 
   return (
     <motion.div
       initial={{ opacity: 0, y: 20 }}
       animate={{ opacity: 1, y: 0 }}
-      className="rounded-xl border border-[#e94560]/30 bg-[#1a1a2e] overflow-hidden"
+      className="overflow-hidden rounded-xl border border-[#e94560]/30 bg-[#1a1a2e]"
     >
-      {/* Header */}
-      <div className="flex items-center gap-2 px-4 py-3 border-b border-gray-800">
+      <div className="flex items-center gap-2 border-b border-gray-800 px-4 py-3">
         <span className="text-xl">🎙️</span>
         <div>
           <div className="text-sm font-bold text-[#e94560]">毒舌评论员</div>
-          <div className="text-[10px] text-gray-500">The Roaster · 灵魂解说</div>
+          <div className="text-[10px] text-gray-500">The Roaster · 先给结论，再看完整版</div>
         </div>
         <span className="ml-auto text-green-500 text-sm">✓</span>
       </div>
 
-      <div className="p-4 space-y-3">
-        {/* Headline */}
-        <motion.div
-          initial={{ opacity: 0, scale: 0.95 }}
-          animate={{ opacity: 1, scale: 1 }}
-          className="bg-gradient-to-r from-[#e94560]/15 to-[#f5a623]/10 rounded-xl p-3 border border-[#e94560]/20 text-center"
-        >
-          <div className="text-base font-black text-white leading-snug">
-            {data.headline}
-          </div>
-        </motion.div>
+      <div className="space-y-3 p-4">
+        <div className="rounded-xl border border-[#e94560]/20 bg-gradient-to-r from-[#e94560]/15 to-[#f5a623]/10 p-3">
+          <div className="text-base font-black leading-snug text-white">{data.headline}</div>
+          {quote && <div className="mt-2 text-sm italic text-yellow-100/90">“{quote}”</div>}
+        </div>
 
-        {/* Roast vs Hype comparison strip */}
-        {roastSections.length > 0 && hypeSections.length > 0 && (
-          <div className="flex gap-2 text-[10px]">
-            <div className="flex-1 bg-red-500/10 rounded-lg p-2 border border-red-500/20 text-center">
-              <span className="text-red-400 font-bold">🔥 嘲讽对象</span>
-              <div className="text-gray-400 mt-0.5">
-                {roastSections[0].targetTeam === 'home' ? homeTeamName : awayTeamName}
-              </div>
-            </div>
-            <div className="flex items-center text-gray-600 text-lg">⚡</div>
-            <div className="flex-1 bg-blue-500/10 rounded-lg p-2 border border-blue-500/20 text-center">
-              <span className="text-blue-400 font-bold">🚀 捧杀对象</span>
-              <div className="text-gray-400 mt-0.5">
-                {hypeSections[0].targetTeam === 'home' ? homeTeamName : awayTeamName}
-              </div>
-            </div>
-          </div>
-        )}
+        <div className="grid gap-3 md:grid-cols-2">
+          {primarySections.slice(0, 2).map((section, index) => (
+            <CompactSection
+              key={`${section.title}-${index}`}
+              section={section}
+              homeTeamName={homeTeamName}
+              awayTeamName={awayTeamName}
+            />
+          ))}
+        </div>
 
-        {/* Section Cards */}
-        {orderedSections.map((section, i) => (
-          <SectionCard
-            key={i}
-            section={section}
-            index={i}
+        {primarySections[2] && (
+          <CompactSection
+            section={primarySections[2]}
             homeTeamName={homeTeamName}
             awayTeamName={awayTeamName}
           />
-        ))}
-
-        {/* Golden Quotes */}
-        {data.goldenQuotes.length > 0 && (
-          <GoldenQuoteCard quotes={data.goldenQuotes} />
         )}
 
-        {/* Self-roast */}
-        <motion.div
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ delay: 0.8 }}
-          className="text-center text-[10px] text-gray-600 italic border-t border-gray-800 pt-2"
-        >
-          🤖 {data.selfRoast}
-        </motion.div>
+        <div className="flex items-center justify-between border-t border-gray-800 pt-2">
+          <div className="text-[11px] italic text-gray-500">🤖 {data.selfRoast}</div>
+          {(extraSections.length > 0 || data.goldenQuotes.length > 1) && (
+            <button
+              type="button"
+              onClick={() => setExpanded((prev) => !prev)}
+              className="text-[11px] text-cyan-300 hover:text-cyan-200"
+            >
+              {expanded ? '收起完整版' : '展开毒舌完整版'}
+            </button>
+          )}
+        </div>
+
+        <AnimatePresence initial={false}>
+          {expanded && (
+            <motion.div
+              initial={{ opacity: 0, height: 0 }}
+              animate={{ opacity: 1, height: 'auto' }}
+              exit={{ opacity: 0, height: 0 }}
+              className="space-y-3 overflow-hidden"
+            >
+              {extraSections.map((section, index) => (
+                <CompactSection
+                  key={`${section.title}-extra-${index}`}
+                  section={section}
+                  homeTeamName={homeTeamName}
+                  awayTeamName={awayTeamName}
+                />
+              ))}
+              {data.goldenQuotes.slice(1).length > 0 && (
+                <div className="rounded-xl border border-gray-800 bg-[#0f0f1f] p-3">
+                  <div className="text-xs text-gray-500">更多金句</div>
+                  <div className="mt-2 space-y-2">
+                    {data.goldenQuotes.slice(1).map((item, index) => (
+                      <div key={`${item}-${index}`} className="text-sm italic leading-relaxed text-yellow-100/85">
+                        “{item}”
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </motion.div>
+          )}
+        </AnimatePresence>
       </div>
     </motion.div>
   );

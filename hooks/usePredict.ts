@@ -14,6 +14,9 @@ export interface PredictState {
   agentCData: AgentCData | null;
   prediction: PipelineEvent['prediction'] | null;
   poster: PipelineEvent['poster'] | null;
+  funFallback: boolean;
+  dataVersion: string;
+  dataSyncedAt: string;
   waitMessage: string;
   error: string;
 }
@@ -26,6 +29,9 @@ const initialState: PredictState = {
   agentCData: null,
   prediction: null,
   poster: null,
+  funFallback: false,
+  dataVersion: '',
+  dataSyncedAt: '',
   waitMessage: '',
   error: '',
 };
@@ -60,6 +66,9 @@ export function usePredict() {
         agentCData: data.agentCData,
         prediction: data.prediction,
         poster: data.poster,
+        funFallback: Boolean(data.funFallback),
+        dataVersion: data.dataVersion || '',
+        dataSyncedAt: data.dataSyncedAt || '',
         waitMessage: '',
         error: '',
       });
@@ -118,7 +127,14 @@ export function usePredict() {
           if (!jsonStr) continue;
 
           try {
-            const event = JSON.parse(jsonStr) as PipelineEvent & { phase: string; data?: string; resultId?: string };
+            const event = JSON.parse(jsonStr) as PipelineEvent & {
+              phase: string;
+              data?: string;
+              resultId?: string;
+              funFallback?: boolean;
+              dataVersion?: string;
+              dataSyncedAt?: string | null;
+            };
 
             switch (event.phase) {
               case 'wait':
@@ -128,7 +144,12 @@ export function usePredict() {
                 if (event.type === 'start') {
                   setState(prev => ({ ...prev, phase: 'agent-a' }));
                 } else if (event.type === 'complete') {
-                  setState(prev => ({ ...prev, agentAData: event.agentAData || null }));
+                  setState(prev => ({
+                    ...prev,
+                    agentAData: event.agentAData || null,
+                    dataVersion: event.dataVersion || prev.dataVersion,
+                    dataSyncedAt: event.dataSyncedAt || prev.dataSyncedAt,
+                  }));
                 }
                 break;
               case 'quant':
@@ -140,21 +161,35 @@ export function usePredict() {
                 if (event.type === 'start') {
                   setState(prev => ({ ...prev, phase: 'agent-b' }));
                 } else if (event.type === 'complete') {
-                  setState(prev => ({ ...prev, agentBData: event.agentBData || null }));
+                  setState(prev => ({
+                    ...prev,
+                    agentBData: event.agentBData || null,
+                    funFallback: Boolean(event.funFallback ?? prev.funFallback),
+                  }));
                 }
                 break;
               case 'agent-c':
                 if (event.type === 'start') {
                   setState(prev => ({ ...prev, phase: 'agent-c' }));
                 } else if (event.type === 'complete') {
-                  setState(prev => ({ ...prev, agentCData: event.agentCData || null }));
+                  setState(prev => ({
+                    ...prev,
+                    phase: 'agent-c',
+                    agentCData: event.agentCData || null,
+                    funFallback: Boolean(event.funFallback ?? prev.funFallback),
+                  }));
                 }
                 break;
               case 'agent-d':
                 if (event.type === 'start') {
                   setState(prev => ({ ...prev, phase: 'agent-d' }));
                 } else if (event.type === 'complete') {
-                  setState(prev => ({ ...prev, poster: event.poster || null }));
+                  setState(prev => ({
+                    ...prev,
+                    phase: 'agent-d',
+                    poster: event.poster || null,
+                    funFallback: Boolean(event.funFallback ?? prev.funFallback),
+                  }));
                 }
                 break;
               case 'done':
@@ -167,6 +202,9 @@ export function usePredict() {
                   agentAData: event.agentAData || prev.agentAData,
                   agentBData: event.agentBData || prev.agentBData,
                   agentCData: event.agentCData || prev.agentCData,
+                  funFallback: Boolean(event.funFallback ?? prev.funFallback),
+                  dataVersion: event.dataVersion || prev.dataVersion,
+                  dataSyncedAt: event.dataSyncedAt || prev.dataSyncedAt,
                 }));
                 break;
               case 'error':
